@@ -1,252 +1,219 @@
-# **BFMaster - A Minimalist Brainfuck Interpreter & Encoder (Shell Script)**
+# bfmaster
 
-**BFMaster** is a lightweight, POSIX‑friendly Brainfuck interpreter and encoder written entirely in pure Shell.
-It runs fully in userspace (no root required - and never recommended) and can be used either as a standalone utility or installed as a global alias.
+A small, byte-oriented Brainfuck interpreter and encoder written in Bash.
 
-This project originally began as a small, playful birthday gift - a nod to the name *bf*, referencing both **Brainfuck** and **boyfriend** - and eventually evolved into a clean, functional tool ready for public use.
-
----
-
-## **What Is Brainfuck?**
-
-**Brainfuck** is a minimalist *esoteric programming language* (esolang) created by Urban Müller in 1993. Despite its extremely small instruction set, it models a clean and elegant abstract machine based on direct memory manipulation and pointer arithmetic.
-
-### **Technical Overview**
-
-Brainfuck operates on two core components:
-
-* A **tape** of memory cells (commonly bytes initialized to zero)
-* A **data pointer** that moves left and right across this tape
-
-Programs are composed entirely of eight single-character instructions that manipulate the tape, control flow, and I/O.
-
-### **Instruction Set**
+Line-oriented REPL, composable command-line interface, and no automatic
+configuration changes.
 
 ```
->   Move the data pointer to the right
-<   Move the data pointer to the left
-+   Increment the value at the current cell
--   Decrement the value at the current cell
-.   Output the value at the current cell as ASCII
-,   Read one byte of input into the current cell
-[   If current cell == 0, jump forward to the matching ]
-]   If current cell != 0, jump back to the matching [
+$ ./bfmaster.sh
+bfmaster 1.0.0
+type help for commands.
+bf> help
+encode [text]       text -> brainfuck
+decode [program]    brainfuck -> output
+help                list commands
+quit                leave the session
+bf> encode Hi
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++.+++++++++++++++++++++++++++++++++.
+bf> decode ++++++++[>+++++++++<-]>.
+H
+bf> quit
 ```
 
-### **Execution Model**
+## Install
 
-The `[` and `]` instructions implement loop constructs similar to a low-level `while` loop:
-
-* `[` acts as “jump forward if the current cell is zero”
-* `]` acts as “jump backward if the current cell is non-zero”
-
-Interpreters typically precompute a **jump table** to efficiently map each `[` to its corresponding `]`.
-
-### **Why It Matters**
-
-Even with only eight commands, Brainfuck is **Turing-complete**, meaning it can represent any computable algorithm given enough tape.
-Its simplicity makes it a common teaching tool for:
-
-* Interpreter design
-* Parsing and token execution
-* Memory architecture concepts
-* Manual pointer manipulation
-* Minimal instruction-set computation
-* Esoteric language experimentation
-
-### **BFMaster provides:**
-
-* A Brainfuck interpreter (executes BF programs)
-* A Brainfuck encoder (converts text into BF instructions)
-* Optional support for pre-loaded BF messages
-
----
-
-## **Features**
-
-* Fully POSIX‑compliant shell script
-* No external dependencies
-* Works on Bash, Zsh, and other POSIX shells
-* Lightweight (under ~300 lines without comments)
-* Clear, user‑friendly menu interface
-* Encodes arbitrary text into Brainfuck
-* Decodes and executes Brainfuck programs
-* Optional alias installation (`bfmaster`)
-* Safe local usage — *no root privileges required*
-
----
-
-## **Security Notice**
-
-This script **must never be executed with sudo or as root**.
-Running arbitrary shell scripts as root is a major security risk.
-
-A good general rule:
-
-> If a script from the Internet tells you to use `sudo` without explanation, close the tab.
-
-BFMaster is safe, but always protect your system.
-
----
-
-## **Installation**
-
-### **1. Download the script**
-
-Using `curl`:
+Requires Bash 3.2 or later and standard Unix utilities (`od`, `cat`).
+Designed for macOS and Linux. No third-party runtime dependencies or root
+privileges are required. The script uses Bash extensions; it is not POSIX sh.
 
 ```sh
-curl -O https://raw.githubusercontent.com/<your-user>/<your-repo>/main/bfmaster.sh
-chmod +x bfmaster.sh
+git clone https://github.com/ahapnttep/bfmaster.git
+cd bfmaster
+./bfmaster.sh --help
+./bfmaster.sh --version
 ```
 
-Or download directly via GitHub Web.
-
-### **2. (Optional) Install the `bfmaster` alias**
-
-You can add it manually:
+To invoke it from any directory, install a copy under your home directory:
 
 ```sh
-echo "alias bfmaster=\"$HOME/s2/brainfuckmaster.sh\"" >> ~/.bashrc
+mkdir -p "$HOME/.local/bin"
+install -m 755 bfmaster.sh "$HOME/.local/bin/bfmaster"
 ```
 
-Reload your shell:
+If necessary, add the following line to your shell configuration
+(`~/.zshrc` for Zsh, `~/.bashrc` for interactive Bash):
 
 ```sh
-source ~/.bashrc
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Then simply run:
+Reload the appropriate configuration or open a new terminal. The script never
+installs itself or modifies shell configuration. Re-run `install` after updating
+the repository.
+
+## Usage
+
+```text
+bfmaster [command [operand]]
+
+    encode [text]       emit brainfuck for text (or stdin)
+    decode [program]    execute brainfuck (or read source from stdin)
+    decode -f file      execute a file; read program input from stdin
+    repl                enter interactive mode (default)
+    -h, --help          show usage
+    -V, --version       show version
+```
+
+Without installation, substitute `./bfmaster.sh` for `bfmaster`.
+
+### Encode
+
+Translate a string into Brainfuck that prints the same bytes.
 
 ```sh
-bfmaster
+bfmaster encode 'Hello'
+printf '%s\n' 'Hello, world!' | bfmaster encode > hello.bf
+bfmaster encode 'Olá, mundo!' | bfmaster decode
 ```
 
----
+The encoder uses one cell and selects the shorter increment/decrement path
+through the 8-bit value space. It preserves the input byte sequence, including
+UTF-8 and binary data supplied through stdin. The emitted program ends with a
+formatting newline; the input itself is not modified.
 
-## **Usage**
+### Decode
 
-Launch the script:
+Execute a Brainfuck program and write its output to stdout.
 
 ```sh
-./bfmaster.sh
+bfmaster decode '++++++++++[>+++++++>++++++++++>+++>+<<<<-]>++.>+.+++++++..+++.'
+# Hello (without a trailing newline)
+
+bfmaster decode -f hello.bf
+bfmaster decode < hello.bf
 ```
 
-### **Menu Options**
-
-#### **Interpreter**
-
-Paste Brainfuck code and it will execute.
-
-#### **Encoder**
-
-Enter a string and receive the equivalent Brainfuck.
-
-#### **Terms**
-
-Displays notes about optional pre‑loaded messages.
-
-#### **Info**
-
-Simple informational message.
-
-#### **Exit**
-
-Gracefully closes the script.
-
----
-
-## **Predefined Brainfuck Message (Optional)**
-
-The script includes an optional variable:
+To supply input for the `,` instruction:
 
 ```sh
-MESSAGE_BF=""
+printf 'Ada' | bfmaster decode ',[.,]'
+# Ada
+
+printf ',[.,]' > echo.bf
+printf 'Ada' | bfmaster decode -f echo.bf
 ```
 
-This field is intentionally blank in the public version.
-Users may insert any BF program or encoded message for demonstration or distribution.
-The interpreter does *not* depend on this value.
+Input is buffered from stdin on the first `,` and must end at EOF.
+If stdin supplies the program itself, input instructions receive EOF.
+Use a program argument or `-f` when the program needs separate input.
 
----
+"Decode" means *execute*, not reverse compilation: a Brainfuck program can
+perform arbitrary computation and need not produce text.
 
-## **Examples**
+### Interactive mode
 
-### **Encoding “Hello”**
+Run `bfmaster` or `bfmaster repl`. Enter `encode text` or `decode program`
+directly at the prompt. Without an operand, bfmaster asks for a single line.
+Programs containing `,` also prompt for input. Use `quit` or Ctrl-D to exit.
 
-Output may look like:
+The CLI writes raw output without an added newline. The REPL adds one
+for readability.
 
-```
-+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++.
-+++++++++++++++++++++++++++++++.
-+++++++.
-+++.
--------------------------------------------------------------------.
-```
+## Machine
 
-### **Interpreting a BF Program**
+Brainfuck has eight instructions:
 
-Input:
+| Op | Effect |
+| --- | --- |
+| `>` | Advance the data pointer. |
+| `<` | Move the data pointer back. |
+| `+` | Increment the current cell. |
+| `-` | Decrement the current cell. |
+| `.` | Write the current cell as a byte. |
+| `,` | Read one byte into the current cell. |
+| `[` | Jump past the matching `]` if the current cell is zero. |
+| `]` | Jump back to the matching `[` if the current cell is nonzero. |
 
-```
-++++++++++[>+++++++>++++++++++>+++>+<<<<-]>>>++.>+.+++++++..+++.
-```
+- 30,000 zero-initialized cells; pointer starts at cell 0.
+- Unsigned 8-bit arithmetic, wrapping at 0 and 255.
+- Non-instruction characters are ignored.
+- Brackets must balance; a jump table is built before execution.
+- Tape storage is sparse; unset cells are zero.
+- Pointer movement outside the tape is an error.
+- EOF sets the current cell to zero.
+- Default instruction limit: 1,000,000.
 
-Output:
+Set a different instruction limit for long-running programs:
 
-```
-Hello
-```
-
----
-
-## **Project Structure**
-
-```
-bfmaster.sh       # main script
-README.md         # documentation
-LICENSE           # WTFPL license
-```
-
----
-
-## **License — WTFPL v2**
-
-```
-DO WHAT THE F*** YOU WANT TO PUBLIC LICENSE
-Version 2, December 2004
-
-Copyright (C) <you>
-
-Everyone is permitted to copy and distribute verbatim or modified
-copies of this license document, and changing it is allowed as long
-as the name is changed.
-
-DO WHAT YOU WANT TO.
+```sh
+BFMASTER_MAX_STEPS=5000000 bfmaster decode -f program.bf
 ```
 
-A full copy is included in the repository.
+Set the limit to `0` to disable it. Only run trusted programs with that setting.
+Programs may emit control bytes; redirect unfamiliar output to a file rather
+than directly to a terminal.
 
----
+## Implementation
 
-## **Contributing**
+The interpreter validates brackets and caches the program length before
+executing instructions. Loop jumps use an indexed jump table instead of
+scanning the source on each iteration. Memory is allocated on demand.
 
-Contributions are welcome:
+The encoder emits a single-cell program using the shortest signed step
+between successive 8-bit values. Output is written directly to stdout,
+including NUL bytes, without passing it through shell command substitution.
 
-* POSIX improvements
-* Cleaner parsing logic
-* Performance tweaks
-* Extra esolang support
-* Test cases
+## Tests
 
-Feel free to open issues or PRs.
+From the repository root:
 
----
+```sh
+bash -n bfmaster.sh
+bash -n tests/test.sh
+bash tests/test.sh
+```
 
-## **❤️ Acknowledgments**
+The regression suite reports each test before running it, followed by its
+result. A successful run ends with:
 
-This script began as a simple, lighthearted birthday idea - and grew into a compact reference implementation of a Brainfuck interpreter and encoder in pure shell.
+```text
+# version
+ok 1 - version
+...
+# pointer overflow
+ok 16 - pointer overflow
+...
+ok 20 - interactive prompt
+ok - 20 tests
+```
 
-Thanks to everyone who keeps esolangs fun, weird, and alive.
+Coverage includes nested loops, bracket validation, both tape boundaries,
+all 256 byte values, UTF-8 round trips, stdin and EOF, execution limits,
+and the interactive prompt.
 
-*All my love for the reffered one.*
+The suite runs with stdin disconnected unless a test supplies its own input,
+and resets inherited instruction-limit overrides. The overflow test uses a
+compact loop (`+[>+]`) rather than a 30,000-character program.
+
+For troubleshooting:
+
+```sh
+time bash tests/test.sh
+bash --version
+```
+
+If a test stalls, interrupt it with Ctrl-C and note the last test name.
+
+## Version
+
+```sh
+bfmaster --version
+# bfmaster 1.0.0
+```
+
+See [CHANGELOG.md](CHANGELOG.md) for release changes.
+
+## License
+
+[WTFPL v2](LICENSE).
