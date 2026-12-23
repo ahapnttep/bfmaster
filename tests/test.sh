@@ -47,7 +47,7 @@ reject()
 }
 
 begin 'version'
-check 'bfmaster 1.0.0' "$("$bf" --version)"
+check 'bfmaster 1.1.0' "$("$bf" --version)"
 begin 'hello world'
 check Hello "$("$bf" decode '++++++++++[>+++++++>++++++++++>+++>+<<<<-]>++.>+.+++++++..+++.')"
 begin 'ignore non-instructions'
@@ -121,6 +121,64 @@ printf 'decode ++++++++[>+++++++++<-]>.\nquit\n' | "$bf" repl >"$tmp/out" 2>"$tm
 check H "$(cat "$tmp/out")"
 begin 'interactive prompt'
 grep -F 'bf> ' "$tmp/err" >/dev/null
+pass
+
+
+begin 'REPL banner and help'
+printf 'help\nquit\n' | "$bf" repl >"$tmp/out" 2>"$tmp/err"
+[[ ! -s "$tmp/out" ]]
+grep -F '######' "$tmp/err" >/dev/null
+grep -F 'bfmaster 1.1.0 | brainfuck interpreter / encoder' "$tmp/err" >/dev/null
+grep -F 'Leave me ? ):' "$tmp/err" >/dev/null
+grep -F 'decode -c' "$tmp/err" >/dev/null
+pass
+
+begin 'empty session history'
+printf 'copy\ndecode -l\nquit\n' | "$bf" repl >"$tmp/out" 2>"$tmp/err"
+grep -F 'nothing to copy' "$tmp/err" >/dev/null
+grep -F 'nothing to decode' "$tmp/err" >/dev/null
+pass
+
+# Test against fake macOS clipboard commands; never touch a real clipboard.
+mkdir "$tmp/bin"
+cat >"$tmp/bin/pbcopy" <<'MOCK'
+#!/usr/bin/env bash
+cat >"$BFMASTER_TEST_CLIPBOARD"
+MOCK
+cat >"$tmp/bin/pbpaste" <<'MOCK'
+#!/usr/bin/env bash
+cat "$BFMASTER_TEST_CLIPBOARD"
+MOCK
+chmod +x "$tmp/bin/pbcopy" "$tmp/bin/pbpaste"
+export PATH="$tmp/bin:$PATH"
+export BFMASTER_TEST_CLIPBOARD="$tmp/clipboard"
+
+begin 'CLI clipboard round trip'
+"$bf" encode 'Fire, walk with me' | "$bf" copy
+check 'Fire, walk with me' "$("$bf" decode -c)"
+
+begin 'REPL copy and clipboard decode'
+program=$("$bf" encode 'Fire, walk with me')
+printf 'encode Fire, walk with me\ncopy\ndecode -c\nquit\n' | "$bf" repl >"$tmp/out" 2>"$tmp/err"
+check "$program"$'\n''Fire, walk with me' "$(cat "$tmp/out")"
+[[ $(cat "$BFMASTER_TEST_CLIPBOARD") == "$program" ]]
+grep -F 'bytes to clipboard' "$tmp/err" >/dev/null
+
+begin 'REPL last encoding (no clipboard)'
+printf 'encode Fire, walk with me\ndecode -l\nquit\n' | "$bf" repl >"$tmp/out" 2>"$tmp/err"
+check "$program"$'\n''Fire, walk with me' "$(cat "$tmp/out")"
+
+begin 'fortune (CLI)'
+quote=$("$bf" fortune)
+[[ -n $quote && $quote != *$'\n'* ]]
+grep -F "'$quote'" "$bf" >/dev/null
+pass
+
+begin 'fortune (REPL)'
+printf 'fortune\nquit\n' | "$bf" repl >"$tmp/out" 2>"$tmp/err"
+quote=$(cat "$tmp/out")
+[[ -n $quote && $quote != *$'\n'* ]]
+grep -F "'$quote'" "$bf" >/dev/null
 pass
 
 printf 'ok - %s tests\n' "$n"
